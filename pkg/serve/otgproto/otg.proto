@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package otgproto;
+
+option go_package = "github.com/takehaya/xdperf/pkg/serve/otgproto";
+
+service Openapi {
+  rpc SetConfig(SetConfigRequest) returns (SetConfigResponse);
+  rpc SetTransmitState(SetTransmitStateRequest) returns (SetTransmitStateResponse);
+  rpc GetMetrics(GetMetricsRequest) returns (GetMetricsResponse);
+}
+
+message SetConfigRequest {
+  string config_json = 1;
+}
+
+message SetConfigResponse {
+  int32 status_code = 1;
+  string response_json = 2;
+}
+
+message SetTransmitStateRequest {
+  string state = 1;
+}
+
+message SetTransmitStateResponse {
+  int32 status_code = 1;
+  string error_message = 2;
+}
+
+message GetMetricsRequest {
+  string request_json = 1;
+}
+
+message GetMetricsResponse {
+  int32 status_code = 1;
+  string response_json = 2;
+}

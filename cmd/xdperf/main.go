@@ -5,11 +5,15 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/kelseyhightower/envconfig"
 	"github.com/takehaya/xdperf/pkg/probe"
+	"github.com/takehaya/xdperf/pkg/serve"
 	"github.com/takehaya/xdperf/pkg/xdperf"
 	"github.com/urfave/cli"
+	"go.uber.org/zap"
 )
 
 var (
@@ -148,9 +152,57 @@ func newApp(version string) *cli.App {
 			},
 			Action: probe.RunProbe,
 		},
+		{
+			Name:    "serve",
+			Aliases: []string{"s"},
+			Usage:   "Start OTG API server (REST + gRPC)",
+			Flags: []cli.Flag{
+				cli.IntFlag{
+					Name:  "port",
+					Value: 8443,
+					Usage: "REST API port",
+				},
+				cli.IntFlag{
+					Name:  "grpc-port",
+					Value: 50051,
+					Usage: "gRPC API port",
+				},
+			},
+			Action: serveOTG,
+		},
 	}
 
 	return app
+}
+
+func serveOTG(ctx *cli.Context) error {
+	logger, _ := zap.NewProduction()
+	defer logger.Sync()
+
+	cfg := serve.ServerConfig{
+		RestPort: ctx.Int("port"),
+		GrpcPort: ctx.Int("grpc-port"),
+		Logger:   logger,
+	}
+
+	srv := serve.NewServer(cfg)
+
+	sigCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	go func() {
+		sigCh := make(chan os.Signal, 1)
+		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
+		<-sigCh
+		logger.Info("shutting down OTG server")
+		cancel()
+	}()
+
+	logger.Info("starting OTG API server",
+		zap.Int("rest_port", cfg.RestPort),
+		zap.Int("grpc_port", cfg.GrpcPort),
+	)
+	return srv.Start(sigCtx)
 }
 
 func ParseArgs(ctx *cli.Context) (xdperf.Config, error) {
